@@ -64,6 +64,7 @@ QtObject {
   property string token: ""
   property bool tokenRead: false
   property var waiting: []        // calls queued until the token is read
+  property var waitingFail: []    // what AI tools run instead when there turns out to be no token
 
   property Process tokenLookup: Process {
     // Through sh, so a missing secret-tool still ends in onExited (then the token file is read).
@@ -76,7 +77,8 @@ QtObject {
       s.token = t;
       s.tokenRead = true;
       const q = s.waiting; s.waiting = [];
-      if (!t) { s.error = "token"; return; }
+      const lost = s.waitingFail; s.waitingFail = [];
+      if (!t) { s.error = "token"; for (const f of lost) f(); return; }
       for (const f of q) f();
     }
   }
@@ -225,6 +227,176 @@ QtObject {
     if (!id) { homeDevices = []; return; }
     call("GET", "/1/homes/" + id + "/devices", null, (st, j) => {
       if (ok(st) && Array.isArray(j)) s.homeDevices = j.map(d => d.id);
+    });
+  }
+
+  // ---- For AI tools ----
+  // tools/*.qml call these (irori's AI tool registry). Replies are short sentences; nothing here polls.
+  // The data is the panel's own: read again only when older than a minute, and not at all while the
+  // Cloud API limit is used up (then the cache answers).
+  function aiProblem(st) {
+    if (st === 401) return "Nature Remo rejected the token (plugin settings › Token)";
+    if (st === 429) return "the Nature Remo API limit (30 requests per 5 minutes) is used up; it resets at " + Qt.formatTime(new Date(limitUntil), "HH:mm");
+    if (st === 0) return "could not reach Nature Remo (offline?)";
+    return "Nature Remo answered with an error (" + st + ")";
+  }
+  // done(err, json): err is "" on success.
+  function aiCall(method, path, body, done) {
+    const noToken = () => done("Nature Remo has no token yet (plugin settings › Token)", null);
+    if (tokenRead && !token) { noToken(); return; }
+    if (!tokenRead) waitingFail = waitingFail.concat([noToken]);
+    call(method, path, body, (st, j) => ok(st) ? done("", j) : done(aiProblem(st), null));
+  }
+  // done(err): appliances and sensors no older than a minute.
+  function aiLoad(done) {
+    if (appliances.length && (Date.now() - updatedAt < 60000 || limited)) { done(""); return; }
+    let left = 2, bad = "";
+    const one = err => { if (err) bad = err; if (--left === 0) done(appliances.length ? "" : bad); };
+    aiCall("GET", "/1/appliances", null, (err, j) => {
+      if (!err && Array.isArray(j)) { s.appliances = j; s.updatedAt = Date.now(); s.error = ""; s.adopt(); s.saveCache(); }
+      one(err);
+    });
+    aiCall("GET", "/1/devices", null, (err, j) => {
+      if (!err && Array.isArray(j)) { s.devices = j; s.adopt(); s.saveCache(); }
+      one(err);
+    });
+  }
+  function aiName(a) { return a.nickname || a.type || a.id; }
+  // → { a } or { err }. q: an id or (part of) a name; empty picks the only one of those kinds.
+  function aiPick(q, kinds) {
+    const all = kinds ? appliances.filter(a => kinds.includes(kindOf(a))) : appliances;
+    const w = String(q || "").trim().toLowerCase();
+    let hit = !w ? all : all.filter(a => a.id === q || aiName(a).toLowerCase() === w);
+    if (!hit.length) hit = all.filter(a => aiName(a).toLowerCase().includes(w));
+    if (hit.length === 1) return { a: hit[0] };
+    const names = (hit.length ? hit : all).map(aiName).join(", ");
+    if (!all.length) return { err: "there is no such appliance" };
+    return { err: hit.length ? "several match, say which: " + names : "no appliance is named \"" + q + "\"; the choices are: " + names };
+  }
+  // The buttons and learned signals an appliance can send: [{ label, alt, path, body }].
+  function aiSendables(a) {
+    const k = kindOf(a), o = [];
+    const preset = ({ light: "/light", tv: "/tv", projector: "/light_projector" })[k];
+    if (preset) {
+      buttonsOf({ id: "app:" + a.id, kind: k, app: a }, true).filter(b => !b.key.startsWith("sig:"))
+        .forEach(b => o.push({ label: b.key, alt: b.label, path: "/1/appliances/" + a.id + preset, body: { button: b.key } }));
+    }
+    for (const g of a.signals ?? []) o.push({ label: g.name, alt: "", path: "/1/signals/" + g.id + "/send", body: {} });
+    return o;
+  }
+  function aiBrief(a) {
+    const k = kindOf(a), st = a.settings ?? {};
+    const o = { id: a.id, name: aiName(a), kind: k };
+    if (k === "ac" || k === "floor") {
+      o.power = acOn(a) ? "on" : "off";
+      if (st.mode) o.mode = st.mode;
+      if (st.temp) o.temperature = st.temp;
+      if (st.vol) o.fan = st.vol;
+      const range = (k === "floor" ? a.floor_heater?.range : a.aircon?.range) ?? {};
+      o.modes = Object.keys(range.modes ?? {});
+    } else if (k === "light") {
+      if (a.light?.state?.power) o.power = a.light.state.power;
+    } else if (k === "meter") {
+      const w = meterWatts(a);
+      if (!isNaN(w)) o.watts = w;
+    } else if (k === "evcc") {
+      if (a.evcc?.relay_state) o.relay = a.evcc.relay_state;
+    }
+    const names = aiSendables(a).map(e => e.label);
+    if (names.length) o.sends = names;
+    return o;
+  }
+  function aiSensors(d) {
+    const o = { name: d.name || "Remo" };
+    const te = sensor(d, "te"), hu = sensor(d, "hu"), il = sensor(d, "il");
+    if (!isNaN(te)) o.temperature = te;
+    if (!isNaN(hu)) o.humidity = hu;
+    if (!isNaN(il)) o.illuminance = il;
+    const mo = d.newest_events?.mo?.created_at;
+    if (mo) o.motion_at = mo;
+    return o;
+  }
+  // done(err, { text, data })
+  function aiAircon(args, done) {
+    const r = aiPick(args.appliance, ["ac", "floor"]);
+    if (r.err) { done(r.err); return; }
+    const a = r.a, st = a.settings ?? {};
+    const range = (kindOf(a) === "floor" ? a.floor_heater?.range : a.aircon?.range) ?? {};
+    const modes = Object.keys(range.modes ?? {});
+    const p = {};
+    if (args.power === false) p.button = "power-off";
+    else {
+      if (args.power === true) p.button = "";
+      if (args.mode !== undefined) {
+        if (!modes.includes(args.mode)) { done("mode must be one of: " + modes.join(", ")); return; }
+        p.operation_mode = args.mode;
+      }
+      const m = range.modes?.[args.mode || st.mode || modes[0]] ?? {};
+      if (args.temperature !== undefined) {
+        const t = String(args.temperature), temps = (m.temp ?? []).filter(x => x !== "");
+        if (temps.length && !temps.includes(t)) { done("temperature must be one of " + temps.join(", ") + " in this mode"); return; }
+        p.temperature = t;
+      }
+      if (args.fan !== undefined) {
+        const f = String(args.fan), vols = m.vol ?? [];
+        if (vols.length && !vols.includes(f)) { done("fan must be one of: " + vols.join(", ")); return; }
+        p.air_volume = f;
+      }
+    }
+    if (Object.keys(p).length === 0) { done("nothing to change: give power, mode, temperature or fan"); return; }
+    aiCall("POST", airconPath(a), p, (err, j) => {
+      s.mark("app:" + a.id, !err);
+      if (err) { done(err); return; }
+      if (j) s.patchApp(a.id, x => { x.settings = Object.assign({}, x.settings, j); return x; });
+      done("", aiBrief(appliances.find(x => x.id === a.id) ?? a));
+    });
+  }
+  function aiSend(args, done) {
+    const w = String(args.button || "").trim().toLowerCase();
+    if (!w) { done("say which button or learned signal to send"); return; }
+    let pool = appliances;
+    if (args.appliance) {
+      const r = aiPick(args.appliance, null);
+      if (r.err) { done(r.err); return; }
+      pool = [r.a];
+    }
+    let hits = [];
+    for (const lvl of [0, 1]) {
+      for (const a of pool) for (const e of aiSendables(a)) {
+        const names = [e.label.toLowerCase(), e.alt.toLowerCase()];
+        if (lvl === 0 ? names.includes(w) : names.some(n => n && n.includes(w))) hits.push({ a, e });
+      }
+      if (hits.length) break;
+    }
+    if (hits.length !== 1) {
+      const list = (hits.length ? hits : pool.map(a => ({ a, e: null }))).map(h => h.e ? aiName(h.a) + ": " + h.e.label
+        : aiName(h.a) + ": " + aiSendables(h.a).map(e => e.label).join(", ")).join("; ");
+      done(hits.length ? "several match, say which appliance: " + list : "nothing named \"" + args.button + "\" to send. Available: " + list);
+      return;
+    }
+    const h = hits[0];
+    aiCall("POST", h.e.path, h.e.body, err => {
+      s.mark("app:" + h.a.id, !err);
+      done(err, { name: aiName(h.a), sent: h.e.label });
+    });
+  }
+  // done(err, { text, data }): today's use from the first smart meter (or the one named).
+  function aiEnergy(args, done) {
+    const r = aiPick(args.appliance, ["meter"]);
+    if (r.err) { done(r.err === "there is no such appliance" ? "there is no smart meter (Remo E)" : r.err); return; }
+    const id = r.a.device?.id;
+    if (!id) { done("the smart meter has no device id"); return; }
+    aiCall("GET", "/1/devices/" + id + "/electricity/time_series/hourly", null, (err, j) => {
+      if (err) { done(err); return; }
+      const rows = j?.home_consumed ?? j?.from_grid ?? [];
+      const start = new Date(); start.setHours(0, 0, 0, 0);
+      const today = rows.filter(x => x[0] * 1000 >= start.getTime());
+      s.energy = Object.assign({}, s.energy, { [id]: today });
+      s.energyAt = Date.now();
+      const kwh = today.reduce((n, x) => n + (x[1] || 0), 0);
+      const w = meterWatts(r.a);
+      done("", { name: aiName(r.a), today_kwh: Math.round(kwh * 100) / 100, watts: isNaN(w) ? undefined : w,
+        hourly: today.map(x => ({ hour: new Date(x[0] * 1000).getHours(), kwh: Math.round((x[1] || 0) * 1000) / 1000 })) });
     });
   }
 
@@ -417,10 +589,9 @@ QtObject {
     if (okSend) delete f[cardId]; else f[cardId] = true;
     failed = f;
   }
+  function airconPath(a) { return "/1/appliances/" + a.id + (kindOf(a) === "floor" ? "/floor_heater_settings" : "/aircon_settings"); }
   function aircon(a, params) {
-    const kind = kindOf(a);
-    const path = "/1/appliances/" + a.id + (kind === "floor" ? "/floor_heater_settings" : "/aircon_settings");
-    call("POST", path, params, (st, j) => {
+    call("POST", airconPath(a), params, (st, j) => {
       s.mark("app:" + a.id, s.ok(st));
       if (s.ok(st) && j) s.patchApp(a.id, x => { x.settings = Object.assign({}, x.settings, j); return x; });
     });
