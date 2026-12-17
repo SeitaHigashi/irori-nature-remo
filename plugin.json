@@ -10,5 +10,68 @@
     { "kind": "tile", "name": "Remo 2", "source": "Tile.qml" },
     { "kind": "tile", "name": "Remo 3", "source": "Tile.qml" },
     { "kind": "tile", "name": "Remo 4", "source": "Tile.qml" }
+  ],
+  "tools": [
+    {
+      "name": "appliances",
+      "title": "Nature Remo: Appliances and room sensors",
+      "source": "tools/Appliances.qml",
+      "description": "Every Nature Remo appliance (air conditioners, lights, TVs, smart meter, ...) with its last known state, the buttons and learned signals it can send, and the room temperature, humidity and illuminance. Use the names it returns for nature-remo.aircon_set and nature-remo.send.",
+      "inputSchema": { "type": "object", "properties": {} },
+      "annotations": { "readOnlyHint": true },
+      "keywords": ["Nature Remo", "ネイチャーリモ", "リモ", "家電", "エアコン", "照明", "室温", "温度", "湿度", "照度", "appliances", "temperature", "humidity", "room"],
+      "timeoutMs": 15000
+    },
+    {
+      "name": "energy",
+      "title": "Nature Remo: Electricity today",
+      "source": "tools/Energy.qml",
+      "description": "Electricity used so far today (kWh, by hour) and the power right now (W), from a Remo E smart meter.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "appliance": { "type": "string", "description": "Smart meter name; needed only with more than one" }
+        }
+      },
+      "annotations": { "readOnlyHint": true },
+      "keywords": ["Nature Remo", "電気", "電力", "消費電力", "電気代", "スマートメーター", "kWh", "electricity", "power", "energy", "smart meter"],
+      "timeoutMs": 15000
+    },
+    {
+      "name": "aircon_set",
+      "title": "Nature Remo: Set the air conditioner",
+      "source": "tools/AirconSet.qml",
+      "description": "Turn an air conditioner (or floor heater) on or off, or change its mode, temperature or fan. Give only what changes. Values outside what the unit accepts are refused with the allowed ones listed.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "appliance": { "type": "string", "description": "Name from nature-remo.appliances; optional when there is only one" },
+          "power": { "type": "boolean" },
+          "mode": { "type": "string", "description": "cool, warm, dry, blow or auto, as the unit offers" },
+          "temperature": { "type": "number", "description": "Degrees C" },
+          "fan": { "type": "string", "description": "Fan level, e.g. auto, 1, 2" }
+        }
+      },
+      "annotations": { "readOnlyHint": false, "destructiveHint": false },
+      "keywords": ["Nature Remo", "エアコン", "冷房", "暖房", "除湿", "送風", "温度を変える", "つけて", "消して", "air conditioner", "AC", "heater", "turn on", "turn off", "temperature"],
+      "timeoutMs": 15000
+    },
+    {
+      "name": "send",
+      "title": "Nature Remo: Send a button or signal",
+      "source": "tools/Send.qml",
+      "description": "Send a button of a light, TV or projector preset, or a learned infrared signal (e.g. power, on, off, volume up). Use the names nature-remo.appliances lists under sends.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "button": { "type": "string", "description": "Button or signal name" },
+          "appliance": { "type": "string", "description": "Appliance name; optional when the button name is unique" }
+        },
+        "required": ["button"]
+      },
+      "annotations": { "readOnlyHint": false, "destructiveHint": false },
+      "keywords": ["Nature Remo", "リモコン", "照明", "電気をつけて", "テレビ", "ボタン", "信号", "light", "TV", "remote", "button", "signal", "send"],
+      "timeoutMs": 15000
+    }
   ]
 }

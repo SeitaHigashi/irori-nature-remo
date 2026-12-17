@@ -70,6 +70,22 @@ in `~/.cache/irori/nature-remo.json`, so the panel opens instantly.
 The Cloud API allows 30 requests per 5 minutes. The plugin reads the `X-Rate-Limit-*` headers and,
 when they run out, waits for the reset and says so in the panel.
 
+## AI tools
+
+With irori's AI tool registry (irori 0.7+), the plugin offers these to an AI (irori-agent, or any MCP client when
+irori's MCP server is on). Reading is automatic, the rest asks first (Settings › AI tools). Names are `nature-remo.*`.
+
+| Tool | Does | Reads / changes |
+|---|---|---|
+| `nature-remo.appliances` | Every appliance with its state and what it can send, plus room temperature, humidity and illuminance | reads |
+| `nature-remo.energy` | Electricity used today (kWh by hour) and the power now, from a Remo E | reads |
+| `nature-remo.aircon_set` | Air conditioner / floor heater: power, mode, temperature, fan | changes |
+| `nature-remo.send` | A button of a light, TV or projector, or a learned signal | changes |
+
+The tools share the panel's data and its API budget: state is read again only when it is older than a minute (and
+not at all while the 30 requests per 5 minutes limit is used up, then the last known state answers), and a control
+costs one request.
+
 ## Install
 
 ```sh
