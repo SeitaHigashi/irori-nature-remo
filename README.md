@@ -1,0 +1,116 @@
+# irori-nature-remo
+
+A plugin for [irori](https://github.com/SeitaHigashi/irori) that controls the appliances behind your
+[Nature Remo](https://nature.global) devices through the Nature Remo Cloud API.
+
+- **Right island:** a home icon with the room temperature (or humidity, the smart meter's power, or
+  one air conditioner's state). A click opens the Home panel.
+- **Home panel:** a two-column grid of cards, one per Remo device and appliance. A card is either
+  compact (a Control Center style tile, › opens its page) or large (all its controls in place).
+- **Control Center:** up to four cards can be put on the Control Center as tiles (`Remo 1` to
+  `Remo 4`); empty slots stay hidden.
+
+## What it can control
+
+Everything the Cloud API exposes:
+
+| Kind | Controls |
+|---|---|
+| Remo devices | temperature, humidity, illuminance, motion; rename, temperature / humidity offsets |
+| Air conditioner (IR) | power, mode, temperature, fan, vertical and horizontal swing, extra buttons |
+| Floor heater | power, mode, temperature |
+| Light, TV, projector | every button of the preset, plus learned signals |
+| Learned IR (any appliance) | send any signal |
+| Smart meter (Remo E / E lite) | instantaneous W, cumulative kWh, last 24 hours by hour |
+| Power distribution board | per-circuit power, rename circuits |
+| ECHONET Lite appliances | on/off, mode, temperature, every readable property, read again |
+| SESAME Bot / Qrio Lock / BLE | click, private macros |
+| EV charger (EVCC) | relay open / close |
+
+The state shown for IR appliances is the last command sent from Remo: if the appliance's own remote
+was used, it can be wrong. ECHONET Lite appliances report real values.
+
+**Manage** (gear › Manage) learns new IR signals through a Remo on your LAN (Local API, not Remo
+nano), adds air conditioners by detecting their model, and renames or deletes appliances and
+signals. Home membership (inviting or removing people) stays in the Nature app.
+
+## Arranging the panel
+
+The pencil turns on edit mode, like the Control Center's:
+
+- drag a card by its grip to move it; − hides it (hidden cards come back from the tray at the bottom)
+- `1` / `2` switches a card between one and two columns, `CC` puts it on the Control Center
+- **+ Heading** adds a named section; headings can be renamed and removed
+- on a large card, each button can be moved, hidden, or pinned as its own card
+- **Reset** brings back the default layout; new appliances are added at the end
+
+The layout is stored in `~/.config/irori/settings.json` with the rest of irori's settings.
+
+## Token
+
+Create a personal access token at [home.nature.global](https://home.nature.global) and paste it in
+the panel's gear › Token. It is saved in your keyring through the Secret Service
+(`secret-tool`, attribute `service irori-nature-remo`), never in settings.json. You can also store
+it yourself:
+
+```sh
+secret-tool store --label "Nature Remo" service irori-nature-remo
+```
+
+Without a Secret Service (for example a bare VM), the plugin reads
+`~/.config/irori/nature-remo-token` instead (keep it `chmod 600`).
+
+## Power and the API limit
+
+Nothing polls. The API is called when the island element comes on screen (sensors, at most every 10
+minutes), when the panel opens (at most every 60 seconds), when you press refresh and when you press
+a control. Temperature ± presses are sent once, 0.7 s after the last one. The last result is cached
+in `~/.cache/irori/nature-remo.json`, so the panel opens instantly.
+
+The Cloud API allows 30 requests per 5 minutes. The plugin reads the `X-Rate-Limit-*` headers and,
+when they run out, waits for the reset and says so in the panel.
+
+## Install
+
+```sh
+git clone https://github.com/SeitaHigashi/irori-nature-remo ~/.config/irori/plugins/nature-remo
+```
+
+The folder must be named `nature-remo` (the plugin id). Then in irori: **Settings › Plugins ›
+Rescan**, and switch **Nature Remo** on. `secret-tool` (libsecret) must be on `PATH` for the keyring;
+`avahi-browse` is optional (Manage › Find locates a Remo on the LAN).
+
+The Control Center tiles need an irori with plugin tile `label` / `shown` support.
+
+### With Nix
+
+```nix
+{
+  inputs.irori.url = "github:SeitaHigashi/irori";
+  inputs.irori-nature-remo = {
+    url = "github:SeitaHigashi/irori-nature-remo";
+    inputs.irori.follows = "irori";
+  };
+  # in your home-manager configuration:
+  imports = [ inputs.irori.homeManagerModules.default ];
+  programs.irori.plugins = [ inputs.irori-nature-remo.packages.${pkgs.system}.default ];
+}
+```
+
+It still starts off: switch it on in Settings › Plugins.
+
+## Testing without a Remo
+
+`tools/mock-api.py` serves a fake Cloud API and Local API on port 8787 with one of every kind of
+appliance:
+
+```sh
+python3 tools/mock-api.py
+```
+
+Point the plugin at it by setting `"apiBase": "http://127.0.0.1:8787"` in
+`pluginSettings."nature-remo"` of `~/.config/irori/settings.json`, and put any text in the token file.
+
+## License
+
+MIT
