@@ -111,8 +111,31 @@ Column {
     opacity: root.st.error === "offline" ? 0.45 : root.st.limited ? 0.7 : 1
 
     property string dragId: ""
-    property var temp: null       // the layout while a card is dragged
-    readonly property var items: temp ?? root.st.layout
+    // The cells as a ListModel, so a drag can move() them: replacing a JS array model would rebuild
+    // every delegate, destroying the grip's MouseArea mid-drag (its release never came).
+    ListModel { id: cells }
+    function sync() {
+      if (dragId) return;
+      const l = root.st.layout;
+      const same = cells.count === l.length && l.every((it, i) => cells.get(i).cid === it.id);
+      if (!same) cells.clear();
+      l.forEach((it, i) => {
+        const row = { cid: it.id, span: it.size === "L" ? "L" : "C", title: String(it.name ?? "") };
+        if (same) cells.set(i, row); else cells.append(row);
+      });
+    }
+    Component.onCompleted: sync()
+    // Ends a drag: the cells' order becomes the saved layout (sizes and names from the layout itself).
+    function drop() {
+      if (!dragId) return;
+      dragId = "";
+      const byId = {};
+      root.st.layout.forEach(it => byId[it.id] = it);
+      const l = [];
+      for (let i = 0; i < cells.count; i++) if (byId[cells.get(i).cid]) l.push(byId[cells.get(i).cid]);
+      if (l.some((it, i) => it.id !== root.st.layout[i]?.id)) root.st.setLayout(l);
+    }
+    Connections { target: root.st; function onLayoutChanged() { scroll.sync(); } }
     readonly property real colW: (grid.width - grid.spacing) / 2
 
     Flow {
@@ -121,15 +144,16 @@ Column {
       width: parent.width - 16
       spacing: root.st.editing ? 14 : 8
       Repeater {
-        model: scroll.items
+        model: cells
         Item {
           id: cell
-          required property var modelData
+          required property string cid
+          required property string span
+          required property string title
           required property int index
-          readonly property string cid: modelData.id
           readonly property bool heading: cid.startsWith("head:")
           readonly property var c: heading ? null : root.st.cardOf(cid)
-          readonly property bool large: heading || modelData.size === "L"
+          readonly property bool large: heading || span === "L"
           readonly property bool inCc: root.st.cc.includes(cid)
           width: large ? grid.width : scroll.colW
           height: heading ? 24 : cardItem.height
@@ -137,10 +161,10 @@ Column {
 
           // Heading: renamed in place while editing.
           Txt { t: root.t; visible: cell.heading && !root.st.editing; y: 6; size: "xs"; bold: true; dim: true
-            text: String(cell.modelData.name ?? "").toUpperCase(); font.letterSpacing: 0.6 }
+            text: cell.title.toUpperCase(); font.letterSpacing: 0.6 }
           Fld {
             t: root.t; visible: cell.heading && root.st.editing; x: 14; width: parent.width - 46; height: 24
-            value: cell.modelData.name ?? ""
+            value: cell.title
             onSaved: v => root.st.setLayout(root.st.layout.map(it => it.id === cell.cid ? Object.assign({}, it, { name: v }) : it))
           }
 
@@ -160,24 +184,22 @@ Column {
             width: cell.large && !cell.heading ? 26 : (cell.heading ? 14 : parent.width); height: cell.large ? 44 : parent.height
             cursorShape: scroll.dragId ? Qt.ClosedHandCursor : Qt.OpenHandCursor
             preventStealing: true
-            onPressed: { scroll.dragId = cell.cid; scroll.temp = root.st.layout.slice(); }
+            onPressed: scroll.dragId = cell.cid
             onPositionChanged: mouse => {
               if (!scroll.dragId) return;
               const p = mapToItem(grid, mouse.x, mouse.y);
               const over = grid.childAt(p.x, p.y);
               if (!over || over.cid === undefined || over.cid === scroll.dragId) return;
-              const list = scroll.temp.slice();
-              const from = list.findIndex(it => it.id === scroll.dragId), to = list.findIndex(it => it.id === over.cid);
-              if (from < 0 || to < 0) return;
-              const it = list.splice(from, 1)[0];
-              list.splice(to, 0, it);
-              scroll.temp = list;
+              let from = -1, to = -1;
+              for (let i = 0; i < cells.count; i++) {
+                const id = cells.get(i).cid;
+                if (id === scroll.dragId) from = i;
+                if (id === over.cid) to = i;
+              }
+              if (from >= 0 && to >= 0) cells.move(from, to, 1);
             }
-            onReleased: {
-              const l = scroll.temp;
-              scroll.dragId = ""; scroll.temp = null;
-              if (l && JSON.stringify(l) !== JSON.stringify(root.st.layout)) root.st.setLayout(l);
-            }
+            onReleased: scroll.drop()
+            onCanceled: scroll.drop()
           }
           Rectangle {
             visible: root.st.editing
