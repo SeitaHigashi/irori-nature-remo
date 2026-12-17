@@ -1,0 +1,14 @@
+{
+  "id": "nature-remo",
+  "name": "Nature Remo",
+  "api": 1,
+  "state": "State.qml",
+  "items": [
+    { "kind": "island", "island": "right", "name": "Remo", "source": "Widget.qml", "panel": "Home" },
+    { "kind": "panel", "island": "right", "name": "Home", "source": "Panel.qml", "keys": true },
+    { "kind": "tile", "name": "Remo 1", "source": "Tile.qml" },
+    { "kind": "tile", "name": "Remo 2", "source": "Tile.qml" },
+    { "kind": "tile", "name": "Remo 3", "source": "Tile.qml" },
+    { "kind": "tile", "name": "Remo 4", "source": "Tile.qml" }
+  ]
+}
