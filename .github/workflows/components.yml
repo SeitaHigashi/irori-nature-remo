@@ -22,3 +22,11 @@ jobs:
           cat lint.txt
           sed -nE 's/^Error: ([^:]+):([0-9]+):([0-9]+): (.*)$/::error file=\1,line=\2,col=\3::\4/p' lint.txt
           exit $status
+      # qmllint syntax errors only: a tool's QML is loaded at call time, so a parse error shows up nowhere else.
+      - name: qml syntax
+        shell: bash
+        run: |
+          sudo apt-get update -q && sudo apt-get install -y -q qt6-declarative-dev-tools
+          /usr/lib/qt6/bin/qmllint --json lint.json $(git ls-files '*.qml') >/dev/null 2>&1 || true
+          jq -r '.files[] | .filename as $f | .warnings[] | select(.type == "critical") | "::error file=\($f),line=\(.line)::\(.message)"' lint.json > errors.txt
+          cat errors.txt; test ! -s errors.txt
