@@ -30,7 +30,7 @@ Everything the Cloud API exposes:
 The state shown for IR appliances is the last command sent from Remo: if the appliance's own remote
 was used, it can be wrong. ECHONET Lite appliances report real values.
 
-**Manage** (gear › Manage) learns new IR signals through a Remo on your LAN (Local API, not Remo
+**Manage** (the panel's wrench) learns new IR signals through a Remo on your LAN (Local API, not Remo
 nano), adds air conditioners by detecting their model, and renames or deletes appliances and
 signals. Home membership (inviting or removing people) stays in the Nature app.
 
@@ -49,7 +49,7 @@ The layout is stored in `~/.config/irori/settings.json` with the rest of irori's
 ## Token
 
 Create a personal access token at [home.nature.global](https://home.nature.global) and paste it in
-the panel's gear › Token. It is saved in your keyring through the Secret Service
+its page in irori Settings (the panel's gear, or Settings › Plugins) › Access token; needs irori 0.20 or later. It is saved in your keyring through the Secret Service
 (`secret-tool`, attribute `service irori-nature-remo`), never in settings.json. You can also store
 it yourself:
 

@@ -36,6 +36,9 @@ QtObject {
   property var devices: []        // GET /1/devices
   property var elAppliances: []   // GET /1/echonetlite/appliances (.appliances)
   property var homes: []          // GET /1/homes
+  readonly property var homeOptions: homes.length > 1 ? [["All", ""]].concat(homes.map(h => [h.name, h.id])) : []
+  readonly property var acOptions: Object.values(catalog).filter(c => c.kind === "ac" || c.kind === "floor").map(c => [c.name, c.app.id])
+  onHomeIdChanged: if (homeId && token) fetchHome(homeId)
   property var homeDevices: []    // device ids of the chosen home
   property var macros: ({})       // appliance id → [{ id, url }] (BLE private macros)
   property var pdb: ({})          // appliance id → power_dist_board dashboard
@@ -53,7 +56,7 @@ QtObject {
   property string notice: ""      // a short line for the manage / settings pages
 
   // ---- Panel view state (kept here so the element, tiles and panel agree) ----
-  property string page: ""        // "" | "card:<id>" | "settings" | "manage"
+  property string page: ""        // "" | "card:<id>" | "manage"
   property bool editing: false
   property double now: Date.now()
 
@@ -113,10 +116,11 @@ QtObject {
       pending = "";
     }
   }
-  function forgetToken() {
-    Quickshell.execDetached(["secret-tool", "clear", "service", "irori-nature-remo"]);
-    token = ""; tokenRead = false; error = "token";
+  // irori Settings saved or forgot the token: read it again.
+  function secretChanged() {
+    token = ""; tokenRead = false; error = ""; homes = [];
     appliances = []; devices = []; elAppliances = [];
+    fetch();
   }
 
   // ---- HTTP ----
@@ -183,7 +187,7 @@ QtObject {
     call("GET", "/1/echonetlite/appliances", null, (st, j) => {
       if (ok(st) && Array.isArray(j?.appliances)) { s.elAppliances = j.appliances; s.adopt(); s.saveCache(); }
     });
-    call("GET", "/1/homes", null, (st, j) => { if (ok(st) && Array.isArray(j)) s.homes = j; });
+    call("GET", "/1/homes", null, (st, j) => { if (ok(st) && Array.isArray(j)) { s.homes = j; s.saveCache(); } });
   }
   function fetchDevices(maxAge) {
     now = Date.now();
@@ -235,14 +239,14 @@ QtObject {
   // The data is the panel's own: read again only when older than a minute, and not at all while the
   // Cloud API limit is used up (then the cache answers).
   function aiProblem(st) {
-    if (st === 401) return "Nature Remo rejected the token (plugin settings › Token)";
+    if (st === 401) return "Nature Remo rejected the token (Settings › Plugins › Nature Remo)";
     if (st === 429) return "the Nature Remo API limit (30 requests per 5 minutes) is used up; it resets at " + Qt.formatTime(new Date(limitUntil), "HH:mm");
     if (st === 0) return "could not reach Nature Remo (offline?)";
     return "Nature Remo answered with an error (" + st + ")";
   }
   // done(err, json): err is "" on success.
   function aiCall(method, path, body, done) {
-    const noToken = () => done("Nature Remo has no token yet (plugin settings › Token)", null);
+    const noToken = () => done("Nature Remo has no token yet (Settings › Plugins › Nature Remo)", null);
     if (tokenRead && !token) { noToken(); return; }
     if (!tokenRead) waitingFail = waitingFail.concat([noToken]);
     call(method, path, body, (st, j) => ok(st) ? done("", j) : done(aiProblem(st), null));
@@ -408,7 +412,7 @@ QtObject {
     atomicWrites: true
   }
   function saveCache() {
-    cache.setText(JSON.stringify({ appliances, devices, elAppliances, updatedAt }));
+    cache.setText(JSON.stringify({ appliances, devices, elAppliances, homes, updatedAt }));
   }
   Component.onCompleted: {
     let j = null;
@@ -416,6 +420,7 @@ QtObject {
     if (j) {
       appliances = j.appliances ?? []; devices = j.devices ?? []; elAppliances = j.elAppliances ?? [];
       updatedAt = j.updatedAt ?? 0;
+      homes = j.homes ?? [];
     }
     if (homeId) fetchHome(homeId);
   }
