@@ -4,7 +4,7 @@ import QtQuick
 // The Home panel under the right island: a two-column grid of cards in the user's layout. The pencil turns
 // on edit mode (as in the Control Center): drag a card by its grip, − hides it, 1 / 2 switches compact /
 // large, CC shows it as a Control Center tile, + Heading adds a heading. A compact card's › opens it as a
-// page; the gear opens Settings, and Settings › Manage the management page.
+// page; the gear opens its page in irori Settings, the wrench the management page.
 // It exists only while open. Opening it fetches if the last fetch is older than 60 s.
 Column {
   id: root
@@ -47,11 +47,11 @@ Column {
       anchors.verticalCenter: parent.verticalCenter
       spacing: 6
       IconBtn { t: root.t; visible: !root.home; code: 0xF0141
-        onClicked: root.st.page = root.st.page === "manage" ? "settings" : "" }
+        onClicked: root.st.page = "" }
       Txt {
         t: root.t; anchors.verticalCenter: parent.verticalCenter; size: "lg"; bold: true
         width: root.width - 150; elide: Text.ElideRight
-        text: root.home ? "Home" : root.st.page === "settings" ? "Settings" : root.st.page === "manage" ? "Manage" : (root.pageCard?.name ?? "")
+        text: root.home ? "Home" : root.st.page === "manage" ? "Manage" : (root.pageCard?.name ?? "")
       }
     }
     Row {
@@ -61,10 +61,11 @@ Column {
         onClicked: root.st.setLayout(root.st.layout.concat([{ id: "head:" + Date.now(), size: "L", name: "Room" }])) }
       Btn { t: root.t; visible: root.home && root.st.editing; flat: true; text: "Reset"; onClicked: root.st.resetLayout() }
       Btn { t: root.t; visible: root.home && root.st.editing; primary: true; text: "Done"; onClicked: root.st.editing = false }
-      IconBtn { t: root.t; visible: !root.st.editing && root.st.page !== "settings" && root.st.page !== "manage"; code: 0xF0450
+      IconBtn { t: root.t; visible: !root.st.editing && root.st.page !== "manage"; code: 0xF0450
         enabled_: !root.st.busy; onClicked: root.st.fetch() }
       IconBtn { t: root.t; visible: root.home && !root.st.editing && root.st.hasData; code: 0xF03EB; onClicked: root.st.editing = true }
-      IconBtn { t: root.t; visible: root.home && !root.st.editing; code: 0xF0493; onClicked: root.st.page = "settings" }
+      IconBtn { t: root.t; visible: root.home && !root.st.editing; code: 0xF05B7; onClicked: { root.st.notice = ""; root.st.page = "manage"; } }   // wrench
+      IconBtn { t: root.t; visible: root.home && !root.st.editing; code: 0xF0493; onClicked: root.api.openSettings() }
     }
   }
 
@@ -74,7 +75,7 @@ Column {
     width: parent.width
     wrapMode: Text.Wrap
     size: "sm"
-    visible: text !== "" && root.st.page !== "settings" && root.st.page !== "manage"
+    visible: text !== "" && root.st.page !== "manage"
     color: root.st.error === "token" ? root.t.fg : (root.t.danger ?? "#B03A2E")
     text: {
       const e = root.st.error;
@@ -293,13 +294,7 @@ Column {
     }
   }
 
-  // ---- Settings / Manage ----
-  Loader {
-    active: root.st?.page === "settings"
-    visible: active
-    width: parent.width
-    sourceComponent: Settings { api: root.api; width: root.width }
-  }
+  // ---- Manage ----
   Loader {
     active: root.st?.page === "manage"
     visible: active

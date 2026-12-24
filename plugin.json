@@ -3,6 +3,13 @@
   "name": "Nature Remo",
   "api": 1,
   "state": "State.qml",
+  "settings": [
+    {"type": "secret", "label": "Access token", "hint": "From home.nature.global. Kept in the keyring"},
+    {"type": "choice", "key": "island", "label": "On the island", "options": [["Temp", "temp"], ["Humidity", "humidity"], ["Power", "power"], ["AC", "ac"], ["Icon", "icon"]], "default": "temp"},
+    {"type": "choice", "key": "islandAc", "label": "AC on the island", "optionsFrom": "acOptions", "default": ""},
+    {"type": "choice", "key": "home", "label": "Home", "optionsFrom": "homeOptions", "default": ""},
+    {"type": "choice", "key": "width", "label": "Panel width", "options": [["380", 380], ["480", 480], ["560", 560]], "default": 380}
+  ],
   "items": [
     { "kind": "island", "island": "right", "name": "Remo", "source": "Widget.qml", "panel": "Home" },
     { "kind": "panel", "island": "right", "name": "Home", "source": "Panel.qml", "keys": true },
