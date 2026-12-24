@@ -7,6 +7,8 @@ A plugin for [irori](https://github.com/SeitaHigashi/irori) that controls the ap
   one air conditioner's state). A click opens the Home panel.
 - **Home panel:** a two-column grid of cards, one per Remo device and appliance. A card is either
   compact (a Control Center style tile, › opens its page) or large (all its controls in place).
+- **Launcher:** type an appliance's name (`living`, `テレビ`): its actions are listed and Enter sends one. Needs an
+  irori with launcher plugins; switch it off with **Show in launcher** on the plugin's settings page. Locks are left out.
 - **Control Center:** up to four cards can be put on the Control Center as tiles (`Remo 1` to
   `Remo 4`); empty slots stay hidden.
 
