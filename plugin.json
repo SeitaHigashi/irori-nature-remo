@@ -3,6 +3,7 @@
   "name": "Nature Remo",
   "api": 1,
   "state": "State.qml",
+  "launcher": true,
   "settings": [
     {"type": "secret", "label": "Access token", "hint": "From home.nature.global. Kept in the keyring"},
     {"type": "choice", "key": "island", "label": "On the island", "options": [["Temp", "temp"], ["Humidity", "humidity"], ["Power", "power"], ["AC", "ac"], ["Icon", "icon"]], "default": "temp"},

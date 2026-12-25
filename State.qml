@@ -404,6 +404,36 @@ QtObject {
     });
   }
 
+  // ---- Launcher (plugin.json "launcher") ----
+  // One row per thing an appliance can do, from the cached list: nothing is read while the user types,
+  // and Enter sends one request. AC power is two rows (not a toggle: the cached state can be stale).
+  // Locks and buttons pressed over BLE are left out, so a typo cannot open a door.
+  readonly property var launcherKinds: ({
+    ac: ["Air conditioner", 0xF001B, "エアコン air conditioner"], floor: ["Floor heater", 0xF0238, "床暖房 ゆかだんぼう floor heater"],
+    light: ["Light", 0xF0335, "照明 電気 でんき ライト light"], tv: ["TV", 0xF0502, "テレビ tv"],
+    projector: ["Projector", 0xF042E, "プロジェクター projector"], ir: ["Remote signal", 0xF0454, "リモコン remote"]
+  })
+  readonly property var launcherItems: {
+    const out = [];
+    for (const c of Object.values(catalog)) {
+      const a = c.app;
+      if (!a || c.kind === "ble" || c.kind === "sesame") continue;
+      const k = launcherKinds[c.kind] ?? launcherKinds.ir;
+      const add = (id, what, extra) => out.push(Object.assign({ id: a.id + ":" + id, app: a.id, name: aiName(a) + " · " + what, desc: k[0], icon: k[1], words: k[2] }, extra));
+      if (c.kind === "ac" || c.kind === "floor") {
+        add("off", "Turn off", { power: false });
+        add("on", "Turn on", { power: true });
+      }
+      for (const e of aiSendables(a)) add(e.path + e.label, e.alt || e.label, { path: e.path, body: e.body });
+    }
+    return out;
+  }
+  function launcherRun(item, done) {
+    if (limited) { done(aiProblem(429)); return; }
+    if (item.power !== undefined) { aiAircon({ appliance: item.app, power: item.power }, done); return; }
+    aiCall("POST", item.path, item.body, err => { s.mark("app:" + item.app, !err); done(err); });
+  }
+
   // ---- Cache ----
   property FileView cache: FileView {
     path: s.cacheFile
