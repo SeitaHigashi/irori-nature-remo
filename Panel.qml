@@ -46,7 +46,7 @@ Column {
     Row {
       anchors.verticalCenter: parent.verticalCenter
       spacing: 6
-      IconBtn { t: root.t; visible: !root.home; code: 0xF0141
+      IconBtn { t: root.t; visible: !root.home; code: 0xF0141; tip: "Back"
         onClicked: root.st.page = "" }
       Txt {
         t: root.t; anchors.verticalCenter: parent.verticalCenter; size: "lg"; bold: true
@@ -61,11 +61,11 @@ Column {
         onClicked: root.st.setLayout(root.st.layout.concat([{ id: "head:" + Date.now(), size: "L", name: "Room" }])) }
       Btn { t: root.t; visible: root.home && root.st.editing; flat: true; text: "Reset"; onClicked: root.st.resetLayout() }
       Btn { t: root.t; visible: root.home && root.st.editing; primary: true; text: "Done"; onClicked: root.st.editing = false }
-      IconBtn { t: root.t; visible: !root.st.editing && root.st.page !== "manage"; code: 0xF0450
+      IconBtn { t: root.t; visible: !root.st.editing && root.st.page !== "manage"; code: 0xF0450; tip: "Refresh"
         enabled_: !root.st.busy; onClicked: root.st.fetch() }
-      IconBtn { t: root.t; visible: root.home && !root.st.editing && root.st.hasData; code: 0xF03EB; onClicked: root.st.editing = true }
-      IconBtn { t: root.t; visible: root.home && !root.st.editing; code: 0xF05B7; onClicked: { root.st.notice = ""; root.st.page = "manage"; } }   // wrench
-      IconBtn { t: root.t; visible: root.home && !root.st.editing; code: 0xF0493; onClicked: root.api.openSettings() }
+      IconBtn { t: root.t; visible: root.home && !root.st.editing && root.st.hasData; code: 0xF03EB; tip: "Edit cards"; onClicked: root.st.editing = true }
+      IconBtn { t: root.t; visible: root.home && !root.st.editing; code: 0xF05B7; tip: "Manage"; onClicked: { root.st.notice = ""; root.st.page = "manage"; } }   // wrench
+      IconBtn { t: root.t; visible: root.home && !root.st.editing; code: 0xF0493; tip: "Settings"; onClicked: root.api.openSettings() }
     }
   }
 
@@ -209,6 +209,7 @@ Column {
             color: root.t.card ?? "white"; border.color: root.ink(0.14)
             Icon { t: root.t; anchors.centerIn: parent; code: cell.heading ? 0xF0156 : 0xF0374; size: "sm" }
             MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor
+              Fb {}
               onClicked: {
                 root.st.setLayout(root.st.layout.filter(it => it.id !== cell.cid));
                 if (cell.inCc) root.api.set("cc", root.st.cc.filter(x => x !== cell.cid));
@@ -234,6 +235,7 @@ Column {
                   color: chip.lit ? (root.t.onAccent ?? "white") : root.t.fg }
                 MouseArea {
                   anchors.fill: parent; cursorShape: Qt.PointingHandCursor
+                  Fb { accent: () => chip.lit }
                   onClicked: {
                     if (chip.modelData.f === "size")
                       root.st.setLayout(root.st.layout.map(it => it.id === cell.cid ? Object.assign({}, it, { size: it.size === "L" ? "C" : "L" }) : it));
@@ -265,11 +267,12 @@ Column {
           Rectangle {
             id: hc
             required property string modelData
-            width: hcl.implicitWidth + 18; height: 30; radius: 9
+            width: hcl.implicitWidth + 18; height: 30; radius: root.t.radiusSm ?? 9
             color: "transparent"; border.color: root.ink(0.25)
             Txt { id: hcl; t: root.t; anchors.centerIn: parent; dim: true; text: "+ " + (root.st.cardOf(hc.modelData)?.name ?? "") }
             MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor
-              onClicked: root.st.setLayout(root.st.layout.concat([{ id: hc.modelData, size: "C" }])) }
+              onClicked: root.st.setLayout(root.st.layout.concat([{ id: hc.modelData, size: "C" }]))
+              Fb {} }
           }
         }
       }
