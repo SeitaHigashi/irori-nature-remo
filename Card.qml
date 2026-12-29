@@ -28,7 +28,7 @@ Item {
   Rectangle {
     visible: !card.large
     anchors.fill: parent
-    radius: 10
+    radius: card.t.radiusMd ?? 10
     color: card.lit ? card.t.accent : (card.t.subtle ?? card.ink(0.06))
     border.width: card.editing ? 1 : 0
     border.color: card.ink(0.18)
@@ -54,13 +54,15 @@ Item {
         if (card.d.act && !card.blocked) card.d.act();
         else if (card.st.hasPage(card.c)) card.st.page = "card:" + card.c.id;
       }
+      Fb { accent: () => card.lit }
     }
     Item {
       visible: parent.chevron
       x: parent.width - 28; width: 28; height: parent.height
       Rectangle { width: 1; height: parent.height - 16; y: 8; color: card.lit ? (card.t.onInk ? card.t.onInk(0.25) : "white") : card.ink(0.1) }
       Icon { t: card.t; anchors.centerIn: parent; code: 0xF0142; size: "lg"; color: card.lit ? (card.t.onAccent ?? "white") : card.t.fg }
-      MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: card.st.page = "card:" + card.c.id }
+      MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: card.st.page = "card:" + card.c.id
+        Fb { tip: "More"; accent: () => card.lit } }
     }
   }
 
@@ -68,7 +70,7 @@ Item {
   Rectangle {
     visible: card.large
     anchors.fill: parent
-    radius: 12
+    radius: card.t.radiusLg ?? 12
     color: card.page ? "transparent" : card.ink(0.04)
     border.width: card.editing ? 1 : 0
     border.color: card.ink(0.18)
@@ -131,12 +133,12 @@ Item {
         Row {
           spacing: 8
           visible: acBox.temps.length > 0
-          IconBtn { t: card.t; round: true; code: 0xF0374; enabled_: !card.editing && !card.blocked
+          IconBtn { t: card.t; round: true; code: 0xF0374; tip: "Temperature down"; enabled_: !card.editing && !card.blocked
             anchors.verticalCenter: parent.verticalCenter
             onClicked: card.st.nudgeTemp(card.a, acBox.temps, -1) }
           Txt { t: card.t; anchors.verticalCenter: parent.verticalCenter; width: 64; horizontalAlignment: Text.AlignHCenter
             size: "xl"; font.family: card.t.mono; text: (acBox.set_.temp || "–") + "°"; color: acBox.on ? card.t.fg : card.t.fgDim }
-          IconBtn { t: card.t; round: true; code: 0xF0415; enabled_: !card.editing && !card.blocked
+          IconBtn { t: card.t; round: true; code: 0xF0415; tip: "Temperature up"; enabled_: !card.editing && !card.blocked
             anchors.verticalCenter: parent.verticalCenter
             onClicked: card.st.nudgeTemp(card.a, acBox.temps, 1) }
         }
@@ -189,6 +191,7 @@ Item {
             IconBtn {
               required property var modelData
               t: card.t; size: 20; code: modelData.c
+              tip: modelData.f === "left" ? "Move earlier" : modelData.f === "pin" ? "Pin as its own card" : "Hide"
               visible: modelData.f !== "left" || br.index > 0
               anchors.verticalCenter: parent?.verticalCenter
               onClicked: {
@@ -210,11 +213,12 @@ Item {
         Rectangle {
           id: hb
           required property var modelData
-          width: hbl.implicitWidth + 18; height: 28; radius: 8
+          width: hbl.implicitWidth + 18; height: 28; radius: card.t.radiusSm ?? 8
           color: "transparent"; border.color: card.ink(0.25)
           Txt { id: hbl; t: card.t; anchors.centerIn: parent; text: "+ " + hb.modelData.label; dim: true; size: "sm" }
           MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor
-            onClicked: card.st.setButtons(card.c, btnFlow.shown.map(b => b.key).concat([hb.modelData.key])) }
+            onClicked: card.st.setButtons(card.c, btnFlow.shown.map(b => b.key).concat([hb.modelData.key]))
+            Fb {} }
         }
       }
     }
@@ -353,10 +357,10 @@ Item {
           spacing: 8
           readonly property int temp: parseInt(card.st.elProp(elb.e, "b3"), 16)
           function hex(n) { return (n < 16 ? "0" : "") + n.toString(16); }
-          IconBtn { t: card.t; round: true; code: 0xF0374; enabled_: !card.blocked && !card.editing
+          IconBtn { t: card.t; round: true; code: 0xF0374; tip: "Temperature down"; enabled_: !card.blocked && !card.editing
             onClicked: card.st.elSet(elb.e.id, "b3", parent.hex(parent.temp - 1)) }
           Txt { t: card.t; anchors.verticalCenter: parent.verticalCenter; size: "xl"; font.family: card.t.mono; text: parent.temp + "°" }
-          IconBtn { t: card.t; round: true; code: 0xF0415; enabled_: !card.blocked && !card.editing
+          IconBtn { t: card.t; round: true; code: 0xF0415; tip: "Temperature up"; enabled_: !card.blocked && !card.editing
             onClicked: card.st.elSet(elb.e.id, "b3", parent.hex(parent.temp + 1)) }
         }
         Repeater {

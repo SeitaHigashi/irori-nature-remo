@@ -13,9 +13,9 @@ Rectangle {
   signal saved(string text)
   function ink(a) { return t.ink ? t.ink(a) : Qt.rgba(0, 0, 0, a); }
   height: 30
-  radius: 8
+  radius: t.radiusSm ?? 8
   color: t.card ?? "white"
-  border.color: ti.activeFocus ? t.accent : ink(0.12)
+  border.color: ti.activeFocus ? t.accent : t.control ?? ink(0.12)
   TextInput {   // allow-raw: text field inside a plugin (irori's Field is not exported to plugins)
     id: ti
     x: 10; width: parent.width - 20
