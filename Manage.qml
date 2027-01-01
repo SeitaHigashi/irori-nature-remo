@@ -11,7 +11,6 @@ Flickable {
   readonly property var st: api.state
   readonly property var t: api.theme
   function ink(a) { return t.ink ? t.ink(a) : Qt.rgba(0, 0, 0, a); }
-  height: Math.min(contentHeight, 640)
   contentHeight: col.height
   clip: true
   interactive: contentHeight > height

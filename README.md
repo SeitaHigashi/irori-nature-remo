@@ -12,6 +12,8 @@ A plugin for [irori](https://github.com/SeitaHigashi/irori) that controls the ap
 - **Control Center:** up to four cards can be put on the Control Center as tiles (`Remo 1` to
   `Remo 4`); empty slots stay hidden.
 
+Needs irori 0.41 or later (panel sizes on the widget grid).
+
 ## What it can control
 
 Everything the Cloud API exposes:

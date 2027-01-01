@@ -8,12 +8,11 @@
     {"type": "secret", "label": "Access token", "hint": "From home.nature.global. Kept in the keyring"},
     {"type": "choice", "key": "island", "label": "On the island", "options": [["Temp", "temp"], ["Humidity", "humidity"], ["Power", "power"], ["AC", "ac"], ["Icon", "icon"]], "default": "temp"},
     {"type": "choice", "key": "islandAc", "label": "AC on the island", "optionsFrom": "acOptions", "default": ""},
-    {"type": "choice", "key": "home", "label": "Home", "optionsFrom": "homeOptions", "default": ""},
-    {"type": "choice", "key": "width", "label": "Panel width", "options": [["380", 380], ["480", 480], ["560", 560]], "default": 380}
+    {"type": "choice", "key": "home", "label": "Home", "optionsFrom": "homeOptions", "default": ""}
   ],
   "items": [
     { "kind": "island", "island": "right", "name": "Remo", "source": "Widget.qml", "panel": "Home" },
-    { "kind": "panel", "island": "right", "name": "Home", "source": "Panel.qml", "keys": true },
+    { "kind": "panel", "island": "right", "name": "Home", "source": "Panel.qml", "size": "1x7", "keys": true },
     { "kind": "tile", "name": "Remo 1", "source": "Tile.qml" },
     { "kind": "tile", "name": "Remo 2", "source": "Tile.qml" },
     { "kind": "tile", "name": "Remo 3", "source": "Tile.qml" },
