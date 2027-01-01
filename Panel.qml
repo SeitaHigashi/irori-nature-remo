@@ -1,19 +1,28 @@
 pragma ComponentBehavior: Bound
 import QtQuick
 
-// The Home panel under the right island: a two-column grid of cards in the user's layout. The pencil turns
-// on edit mode (as in the Control Center): drag a card by its grip, − hides it, 1 / 2 switches compact /
-// large, CC shows it as a Control Center tile, + Heading adds a heading. A compact card's › opens it as a
+// The Home panel under the right island (widget grid 1x7): a two-column grid of cards in the user's layout. The
+// pencil turns on edit mode (as in the Control Center): drag a card by its grip, − hides it, 1 / 2 switches
+// compact / large, CC shows it as a Control Center tile, + Heading adds a heading. A compact card's › opens it as a
 // page; the gear opens its page in irori Settings, the wrench the management page.
-// It exists only while open. Opening it fetches if the last fetch is older than 60 s.
+// It exists only while open. The host gives it the widget's width and height; the grid and pages scroll inside.
+// Opening it fetches if the last fetch is older than 60 s.
 Column {
   id: root
   required property var api
   readonly property var st: api.state
   readonly property var t: api.theme
   function ink(a) { return t.ink ? t.ink(a) : Qt.rgba(0, 0, 0, a); }
-  width: (st?.panelWidth ?? 380) - 28
   spacing: 10
+  // Height of the other visible children plus the spacing before `skip`.
+  function restHeight(skip) {
+    let h = 0;
+    for (let i = 0; i < children.length; i++) {
+      const c = children[i];
+      if (c !== skip && c.visible && c.height > 0) h += c.height + spacing;
+    }
+    return h;
+  }
 
   Component.onCompleted: if (api.active) st?.fetch(60 * 1000)
   Component.onDestruction: if (st) { st.editing = false; st.page = ""; }
@@ -104,7 +113,7 @@ Column {
     // 8px wider on each side, so the edit badges that stick out of the cards aren't clipped.
     x: -8
     width: parent.width + 16
-    height: Math.min(contentHeight, 640)
+    height: Math.min(contentHeight, Math.max(0, root.height - root.restHeight(scroll)))
     contentHeight: grid.height + (hiddenBox.visible ? hiddenBox.height + 10 : 0) + 8
     clip: true
     interactive: contentHeight > height && dragId === ""
@@ -283,9 +292,10 @@ Column {
 
   // ---- A card's page ----
   Flickable {
+    id: pageScroll
     visible: !!root.pageCard
     width: parent.width
-    height: Math.min(contentHeight, 640)
+    height: Math.min(contentHeight, Math.max(0, root.height - root.restHeight(pageScroll)))
     contentHeight: pageItem.height
     clip: true
     interactive: contentHeight > height
@@ -299,10 +309,12 @@ Column {
 
   // ---- Manage ----
   Loader {
+    id: manage
     active: root.st?.page === "manage"
     visible: active
     width: parent.width
-    sourceComponent: Manage { api: root.api; width: root.width }
+    height: Math.max(0, root.height - root.restHeight(manage))
+    sourceComponent: Manage { api: root.api; width: manage.width; height: manage.height }
   }
 
   // ---- Footer ----

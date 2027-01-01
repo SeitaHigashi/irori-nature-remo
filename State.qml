@@ -23,7 +23,6 @@ QtObject {
   // ---- Settings (pluginSettings.nature-remo) ----
   readonly property string island: api.settings.island ?? "temp"   // temp / humidity / power / ac / icon
   readonly property string islandAc: api.settings.islandAc ?? ""   // appliance id for "ac"
-  readonly property int panelWidth: api.settings.width ?? 380
   readonly property var layoutSaved: api.settings.layout ?? null   // [{ id, size: "C"|"L", name? }]
   readonly property var known: api.settings.known ?? []            // ids seen before (new ones are appended)
   readonly property var cc: api.settings.cc ?? []                  // card ids shown as Control Center tiles (≤ 4)
