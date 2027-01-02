@@ -130,6 +130,17 @@ python3 tools/mock-api.py
 
 Point the plugin at it by setting `"apiBase": "http://127.0.0.1:8787"` in
 `pluginSettings."nature-remo"` of `~/.config/irori/settings.json`, and put any text in the token file.
+Inside the dev VM, use `"http://10.0.2.2:8787"` to reach the mock running on the host.
+
+## Develop
+
+```sh
+nix develop
+qsdev up                 # VM with this checkout at ~/.config/irori/plugins/nature-remo
+qsdev enable nature-remo # first boot / fresh guest disk
+qsdev reload             # after editing QML (9p does not forward inotify)
+plugin-lint              # irori's plugin components check + qmllint syntax check
+```
 
 ## License
 
